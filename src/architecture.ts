@@ -1,3 +1,4 @@
+import { bridgeAngle, bridgeLength, deck } from './crossing.ts'
 import * as T from 'three'
 import { places, type Place } from './places.ts'
 import type { City, Point } from './scenery.ts'
@@ -456,6 +457,81 @@ export function architecture(tile: number, city: City, data: MeshData) {
   function monument(p: Place) {
     const [x, z] = p.pos,
       f = frame(x, z, -p.angle)
+    if (p.kind === 'bridge') {
+      const deckFrame = frame(2608, 3581, bridgeAngle)
+      const point = (u: number, v: number, h = 0): V => {
+        const [x, z] = deckFrame.pt(u, v)
+        return [x, deck(u) + h, z]
+      }
+      for (let j = 0; j < 120; j++) {
+        const a = (j * bridgeLength) / 120,
+          b = ((j + 1) * bridgeLength) / 120
+        quad(point(a, -13.75), point(b, -13.75), point(a, 13.75), point(b, 13.75), 0x535963, 1, -7)
+        for (const v of [-13.7, 13.7, 0]) {
+          quad(
+            point(a, v, -2.36),
+            point(b, v, -2.36),
+            point(a, v, 0.7),
+            point(b, v, 0.7),
+            0x969da4,
+            0.9,
+          )
+          quad(
+            point(a, v - 0.34, 0.7),
+            point(b, v - 0.34, 0.7),
+            point(a, v + 0.34, 0.7),
+            point(b, v + 0.34, 0.7),
+            0xdfd7bd,
+            1,
+          )
+          if (v !== 0) {
+            quad(
+              point(a, v, -2.22),
+              point(b, v, -2.22),
+              point(a, v, -1.67),
+              point(b, v, -1.67),
+              0x7196ac,
+              1,
+              -4,
+            )
+            const lane = v * 0.48
+            quad(
+              point(a, lane, 0.03),
+              point(a + 4, lane, 0.03),
+              point(a, lane + 0.19, 0.03),
+              point(a + 4, lane + 0.19, 0.03),
+              cream,
+              1,
+            )
+            for (const line of [v * 0.89, v * 0.1])
+              quad(
+                point(a, line, 0.03),
+                point(b, line, 0.03),
+                point(a, line + 0.19, 0.03),
+                point(b, line + 0.19, 0.03),
+                cream,
+                1,
+              )
+          }
+        }
+        if (j % 4 === 0) {
+          const [u, v] = deckFrame.pt(a, 0)
+          post(u, v, deck(a), deck(a) + 8, 0.16, 0x546272)
+          deckFrame.box(a, 0, deck(a) + 7.8, deck(a) + 8.15, 0.42, 6.7, 0x657277)
+          for (const z of [-3.2, 3.2])
+            deckFrame.box(a, z, deck(a) + 7.58, deck(a) + 8.1, 0.68, 1.21, cream, -4)
+        }
+        if (j % 10 === 5) {
+          deckFrame.box(a, 0, -0.8, 1.7, 9, 27, 0x747775)
+          for (const z of [-9, 0, 9]) {
+            const [x, v] = deckFrame.pt(a, z)
+            post(x, v, 0.45, deck(a) - 1.9, 2.4, 0xb6b7b2)
+          }
+          deckFrame.box(a, 0, deck(a) - 3.8, deck(a) - 1.28, 5.7, 26, 0x9ca6a8)
+        }
+      }
+      return
+    }
     if (p.kind === 'sign') {
       // Cut-out lettering on short individual supports.
       for (let j = -3; j <= 3; j++) {

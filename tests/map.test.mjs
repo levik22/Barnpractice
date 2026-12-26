@@ -56,3 +56,15 @@ test('Поиск по улицам центра и удалённых кварт
   for (const [, points] of labels)
     assert(points.length && points.every((p) => p.every(Number.isFinite)))
 })
+test('Разметка улиц содержит только конечные координаты и ненулевые отрезки', () => {
+  let count = 0
+  for (const [x, z] of tiles) {
+    const { road = [] } = JSON.parse(file(x + '_' + z + '.json'))
+    for (const segment of road) {
+      const [u, v, a, b, width] = segment
+      assert(segment.every(Number.isFinite) && Math.hypot(u - a, v - b) > 0 && width > 0)
+      count++
+    }
+  }
+  assert(count > 44000)
+})

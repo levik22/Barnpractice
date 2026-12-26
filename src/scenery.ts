@@ -1,3 +1,6 @@
+import { streets, streetSurface, asphalt } from './pavement.ts'
+import { lighting, occlusion, river } from './light.ts'
+import { bridgeAngle, bridgeLength, deck, vehicleLift } from './crossing.ts'
 import { architecture, makeSigns, replaced } from './architecture.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -21,6 +24,7 @@ const atmosphere = `
  uniform float clock;
  varying vec3 world;
  varying float depth;
+ ${occlusion}
  float hash(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*.1031);
   p3+=dot(p3,p3.yzx+33.33);
@@ -31,14 +35,16 @@ const atmosphere = `
   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
  }
  vec3 mist(vec3 rgb){
-  float air=smoothstep(.95,1.63,depth/max(eye,1.));
+  float air=smoothstep(1.02,1.94,depth/max(eye,1.));
   float farView=smoothstep(5200.,26000.,eye);
   float grey=dot(rgb,vec3(.23,.66,.11));
-  rgb=mix(vec3(grey),rgb,1.09);
-  rgb*=mix(vec3(1.055,1.016,.972),vec3(1.1,1.12,1.15),dusk);
+  rgb=mix(vec3(grey),rgb,1.015);
+  rgb*=mix(vec3(1.042,1.018,.971),vec3(1.1,1.12,1.15),dusk);
   rgb*=.92+.12*noise(world.xz*.0016);
   rgb+=farView*dusk*vec3(.058,.096,.135);
-  return mix(rgb,mix(vec3(.84,.9,.98),vec3(.11,.18,.32),dusk),air*.48);
+  rgb=(rgb-.42)*(1.07-.06*dusk)+.42;
+  rgb=mix(rgb,vec3(.73,.83,.92),.033*(1.-dusk));
+  return mix(rgb,mix(vec3(.80,.872,.95),vec3(.11,.18,.32),dusk),air*.54);
  }
 `
 const worldVertex = `
@@ -77,7 +83,13 @@ const wallFragment =
   vec3 c=albedo;
   float px=max(fwidth(coord.x),fwidth(coord.y));
   vec3 lit=vec3(0.);
-  if(side< -5.5){
+  if(side< -6.5){
+    float u=dot(world.xz-vec2(2608.,3581.),vec2(.87252,.4886));
+    float v=dot(world.xz-vec2(2608.,3581.),vec2(-.4886,.87252));
+    float pool=exp(-pow(abs(mod(u+15.76,31.516)-15.76)*.11,2.));
+    lit=vec3(.96,.54,.25)*(.09+pool*.52)*(1.-smoothstep(6.,15.,abs(v)));
+    c+=.06*(hash(floor(world.xz*4.))-.5);
+  }else if(side< -5.5){
     c*=.98+.02*noise(world.xy*.64);
     c*=1.-.085*(1.-smoothstep(.0,.034,fract(coord.x)));
     lit=c*.18*smoothstep(.15,.92,fract(world.y*.15));
@@ -134,6 +146,15 @@ const wallFragment =
    c*=.97+.045*grime;
    c-=.035*float(min(grid.x,grid.y)<.04);
   }
+  float shade=sunShadow();
+  c*=mix(vec3(1.),vec3(.66,.735,.84),shade);
+  c*=.93+.07*smoothstep(.2,4.7,world.y);
+  c*=.985+.03*noise((world.xz+world.y*.7)*2.3);
+  if(side>2.5||side< -4.5){
+    float accent=side>3.5?.22:.38;
+    float uplight=1.-smoothstep(0.,.92,abs(sin((world.x+world.z*.71)*.49)));
+    lit+=c*vec3(1.,.72,.38)*accent*(.48+.65*uplight)*(1.-smoothstep(8.,75.,world.y));
+  }
   c=mix(c,c*vec3(.26,.32,.49)+lit,dusk);
   gl_FragColor=vec4(mist(c),1.);
  }
@@ -141,7 +162,13 @@ const wallFragment =
 const groundFragment =
   atmosphere +
   `
+ ${river}
  uniform sampler2D plan;
+ uniform float mapSpan;
+ float wetAt(vec2 uv){
+  vec3 c=texture2D(plan,uv).rgb;
+  return smoothstep(.13,.25,c.b-c.r)*smoothstep(.085,.18,c.g-c.r);
+ }
  varying vec2 vUv;
  void main(){
   vec4 sampleColor=texture2D(plan,vUv);
@@ -155,12 +182,30 @@ const groundFragment =
   c+=green*.12*(noise(world.xz*.027)-.55);
   c+=green*.045*(noise(world.xz*.26)-.55);
   vec3 lamp=vec3(0.);
-  if(c.b-c.r>.19&&c.g-c.r>.16){
-   vec2 p=world.xz*.022;
-   float f=noise(p+clock*.05);
-   c=mix(vec3(.045,.32,.46),vec3(.2,.62,.7),.26+f*.55);
-   c+=.18*close*smoothstep(.68,.89,noise(p*vec2(5.,30.)+f*3.+clock*.17));
+  vec2 rel=world.xz-vec2(2608.,3581.);
+  vec2 crossway=vec2(dot(rel,vec2(.87252,.4886)),dot(rel,vec2(-.4886,.87252)));
+  bool underBridge=crossway.x>97.&&crossway.x<835.&&abs(crossway.y)<19.;
+  if((sampleColor.b-sampleColor.r>.17&&sampleColor.g-sampleColor.r>.11)||underBridge){
+   vec2 stepUV=vec2(min(.006,10./mapSpan),0.);
+   float shallows=underBridge?0.:1.-.25*(wetAt(vUv+stepUV.xy)+wetAt(vUv-stepUV.xy)+wetAt(vUv+stepUV.yx)+wetAt(vUv-stepUV.yx));
+   c=water(world.xz,shallows);
+   if(crossway.x>75.&&crossway.x<860.&&abs(crossway.y)<135.){
+     float across=abs(crossway.y);
+     float streak=exp(-abs(across-25.)*.052);
+     float ripples=noise(vec2(crossway.x*.46,crossway.y*.86)+clock*.43);
+     float beam=mod(crossway.x+15.76+8.*(ripples-.5),31.516)-15.76;
+     float sheen=exp(-abs(beam)*.22)*streak*(.13+ripples*ripples);
+     c+=dusk*sheen*vec3(.9,.49,.19);
+   }
+   gl_FragColor=vec4(mist(c),1.);
+   return;
   }else{
+   vec2 delta=1./vec2(textureSize(plan,0));
+   vec3 blurred=texture2D(plan,vUv+delta).rgb+texture2D(plan,vUv-delta).rgb+
+       texture2D(plan,vUv+vec2(delta.x,-delta.y)).rgb+texture2D(plan,vUv+vec2(-delta.x,delta.y)).rgb;
+   c+=close*(sampleColor.rgb-blurred*.25)*.66;
+   c+=close*(hash(floor(world.xz*6.))-.5)*.064;
+   c*=mix(vec3(1.),vec3(.718,.765,.832),sunShadow());
    float road=(1.-smoothstep(.05,.12,abs(c.r-c.g)+abs(c.b-c.g)))*(1.-smoothstep(.32,.54,c.g));
    float pool=noise(world.xz*.056);
    lamp=vec3(.93,.52,.19)*(road*.62+.06)*pool*pool;
@@ -176,9 +221,13 @@ const treeVertex =
  void main(){
   vec3 N=normalize(mat3(instanceMatrix)*normal);
   float sunlight=dot(N,normalize(vec3(-.78,1.,-.32)));
-  float light=(.92+.34*sunlight)*(.77+.34*position.y);
-  albedo=instanceColor*light;
-  if(position.y<-.94)albedo=vec3(.26,.205,.135);
+  float light=(.96+.32*sunlight)*(.8+.34*position.y);
+  #ifdef USE_INSTANCING_COLOR
+   albedo=instanceColor*light;
+  #else
+   albedo=vec3(.36,.57,.27)*light;
+  #endif
+  if(length(position.xz)<.14&&position.y<-.49)albedo=vec3(.24,.192,.14);
   projectWorld(modelMatrix*instanceMatrix*vec4(position,1.));
  }
 `
@@ -187,7 +236,10 @@ const treeFragment =
   `
  varying vec3 albedo;
  void main(){
-  vec3 c=albedo+vec3(.115,.12,.065)*(noise(world.xz*1.4+world.y)-.45);
+  vec2 leaves=world.xz+vec2(world.y*.63,world.y*.83);
+  float detail=noise(leaves*1.8)*.48+noise(leaves*5.7)*.32+noise(leaves*12.)*.2;
+  vec3 c=mix(albedo,albedo*vec3(.65,.74,.77),sunShadow());
+  c=c*vec3(.90,.958,.94)*(.68+.6*detail)+vec3(.13,.16,.098)*(detail-.36);
   gl_FragColor=vec4(mist(c*mix(vec3(1.),vec3(.17,.26,.46),dusk)),1.);
  }
 `
@@ -328,7 +380,8 @@ export function scenery() {
     eye = { value: 1000 },
     clock = { value: 0 }
   const lettering = makeSigns()
-  const uniforms = { dusk, eye, clock, lettering: { value: lettering } }
+  const sun = lighting()
+  const uniforms = { ...sun.uniforms, dusk, eye, clock, lettering: { value: lettering } }
   const facade = new T.ShaderMaterial({
     uniforms,
     vertexShader: wallVertex,
@@ -336,12 +389,18 @@ export function scenery() {
     side: T.DoubleSide,
     forceSinglePass: true,
   })
+  const roadSurface = new T.ShaderMaterial({
+    uniforms: { ...uniforms, extent: { value: new T.Vector4() } },
+    vertexShader: worldVertex + streetSurface,
+    fragmentShader: atmosphere + asphalt,
+    side: T.DoubleSide,
+  })
   const leaves = new T.ShaderMaterial({
     uniforms,
     vertexShader: treeVertex,
     fragmentShader: treeFragment,
   })
-  const crown = new T.IcosahedronGeometry(1, 0)
+  const crown: T.BufferGeometry = new T.IcosahedronGeometry(1, 0)
   const vertices = crown.getAttribute('position')
   for (let j = 0; j < vertices.count; j++) {
     const x = vertices.getX(j),
@@ -351,9 +410,39 @@ export function scenery() {
     vertices.setXYZ(j, x * r, y * r, z * r)
   }
   crown.computeVertexNormals()
+  const denseCrown = mergeGeometries([
+    new T.IcosahedronGeometry(0.84, 1).translate(0.03, 0.24, 0),
+    new T.IcosahedronGeometry(0.62, 0).translate(0.4, -0.01, -0.25),
+    new T.IcosahedronGeometry(0.69, 0).translate(-0.3, -0.08, 0.27),
+    new T.IcosahedronGeometry(0.58, 0).translate(-0.27, -0.05, -0.39),
+    new T.CylinderGeometry(0.062, 0.103, 1.18, 6).translate(0, -0.61, 0).toNonIndexed(),
+  ])
+  const denseVertices = denseCrown.getAttribute('position')
+  for (let i = 0; i < denseVertices.count; i++) {
+    const x = denseVertices.getX(i),
+      y = denseVertices.getY(i),
+      z = denseVertices.getZ(i)
+    const r = 1 + 0.09 * Math.sin(x * 11 + y * 15 + z * 9)
+    denseVertices.setXYZ(i, x * r, y * r, z * r)
+  }
+  denseCrown.computeVertexNormals()
+  const cabin = new T.BoxGeometry(2.83, 0.77, 1.88)
+  const roofVertices = cabin.getAttribute('position')
+  for (let i = 0; i < roofVertices.count; i++)
+    if (roofVertices.getY(i) > 0)
+      roofVertices.setXYZ(
+        i,
+        roofVertices.getX(i) * 0.74,
+        roofVertices.getY(i),
+        roofVertices.getZ(i) * 0.83,
+      )
+  cabin.computeVertexNormals()
   const body = mergeGeometries([
-    new T.BoxGeometry(4.6, 1.15, 2.1),
-    new T.BoxGeometry(2.6, 0.74, 1.91).translate(0, 0.84, 0),
+    new T.BoxGeometry(4.6, 1.02, 2.02),
+    cabin.translate(-0.18, 0.82, 0),
+    ...[-1.42, 1.42].map((x) =>
+      new T.CylinderGeometry(0.42, 0.42, 2.12, 10).rotateX(Math.PI / 2).translate(x, -0.38, 0),
+    ),
   ])
   const enamel = new T.ShaderMaterial({
     uniforms,
@@ -364,7 +453,11 @@ export function scenery() {
  varying vec3 coord;
  void main(){
    coord=position;
-   tint=pow(instanceColor,vec3(.455));
+   #ifdef USE_INSTANCING_COLOR
+    tint=pow(instanceColor,vec3(.455));
+   #else
+    tint=vec3(.78);
+   #endif
    if(position.y>.65&&position.y<1.17)tint=vec3(.08,.14,.21);
    tint*=.8+.22*normal.y;
    projectWorld(modelMatrix*instanceMatrix*vec4(position,1.));
@@ -376,6 +469,8 @@ export function scenery() {
  varying vec3 coord;
  void main(){
    vec3 c=tint;
+   if(abs(coord.x)<1.36&&coord.y>.62)c*=.83;
+   if(coord.y<-.5||abs(coord.z)>1.03)c=vec3(.075,.078,.09);
    if(coord.y>.6 && coord.y<1.14)c=vec3(.08,.15,.22);
    c*=mix(1.,.47,dusk);
    if(abs(coord.x)>1.94 && abs(coord.z)>.52 && coord.y>-.2)c+=dusk*(coord.x>0.?vec3(1.,1.,.8):vec3(1.,.18,.03));
@@ -391,7 +486,7 @@ export function scenery() {
       worldVertex +
       `
   uniform float dusk;
-  void main(){ projectWorld(modelMatrix*vec4(position,1.));gl_PointSize=clamp(12400./depth,1.,58.)*dusk;}
+  void main(){ projectWorld(modelMatrix*vec4(position,1.));gl_PointSize=clamp((position.y>9.?24500.:12400.)/depth,1.,58.)*dusk;}
  `,
     fragmentShader: `
   uniform float dusk;
@@ -406,7 +501,7 @@ export function scenery() {
   function ground(tex: T.Texture, x: number, z: number, width: number, height: number) {
     tex.anisotropy = 4
     const material = new T.ShaderMaterial({
-      uniforms: { ...uniforms, plan: { value: tex } },
+      uniforms: { ...uniforms, plan: { value: tex }, mapSpan: { value: width } },
       vertexShader:
         worldVertex +
         `
@@ -426,9 +521,11 @@ export function scenery() {
     trees: number[][],
     routes: number[][],
     seed: number,
+    road: number[][],
   ) {
     const tile = ground(tex, x, z, span, span)
     tile.position.y = 0.12
+    const pavement = streets(road, x, z, span, roadSurface)
     const random = rng(seed),
       dummy = new T.Object3D(),
       color = new T.Color()
@@ -439,6 +536,7 @@ export function scenery() {
         Math.hypot(u - 16, v - 851) > 12,
     )
     const canopy = new T.InstancedMesh(crown, leaves, trees.length)
+    canopy.layers.enable(2)
     const greens = [0x6a9c39, 0x85ab48, 0x90ae42, 0x4a873e, 0x397649, 0x669739, 0x639450, 0x96b43c]
     trees.forEach(([u, v, s, pine], j) => {
       const r = s / 10
@@ -470,28 +568,35 @@ export function scenery() {
           pz >= tile.position.z - span / 2 &&
           pz < tile.position.z + span / 2
         )
-          lights.push(px, 6, pz)
+          lights.push(px, 6 + vehicleLift(px, pz), pz)
       }
+    }
+    for (let i = 0; i < 30; i++) {
+      const u = (i * bridgeLength) / 30
+      const a = 2608 + Math.cos(bridgeAngle) * u,
+        b = 3581 + Math.sin(bridgeAngle) * u
+      if (a >= x && a < x + span && b >= z && b < z + span) lights.push(a, deck(u) + 8.8, b)
     }
     const lamps = new T.Points(
       new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(lights, 3)),
       glow,
     )
     const cars = new T.InstancedMesh(body, enamel, paths.length)
+    cars.visible = paths.length > 0
     const colors = [0xf1eddf, 0xe3b032, 0x253346, 0x28598d, 0xc43828, 0xedeef1, 0x95afb6, 0x394550]
     paths.forEach((_, j) => cars.setColorAt(j, color.set(colors[j % colors.length])))
     function drive(t: number) {
       paths.forEach(([a, b, u, v], j) => {
         const angle = Math.atan2(v - b, u - a),
-          dir = j % 2 ? 1 : -1
+          dir = vehicleLift(a, b) > 0 ? 1 : j % 2 ? 1 : -1
         let f = ((t * (7 + (j % 4))) / Math.hypot(v - b, u - a) + j * 0.391) % 1
         if (dir === -1) f = 1 - f
         dummy.position.set(
           a + (u - a) * f - Math.sin(angle) * 2 * dir,
-          1.1,
+          1.1 + vehicleLift(a + (u - a) * f, b + (v - b) * f),
           b + (v - b) * f + Math.cos(angle) * 2 * dir,
         )
-        dummy.rotation.y = -angle
+        dummy.rotation.y = -angle + (dir === 1 ? 0 : Math.PI)
         dummy.scale.set(1.13, 1.05, 1.1)
         dummy.updateMatrix()
         cars.setMatrixAt(j, dummy.matrix)
@@ -501,10 +606,16 @@ export function scenery() {
     return {
       tile,
       canopy,
+      pavement,
       cars,
       lamps,
       drive,
+      lod(dense: boolean, k: number) {
+        pavement.visible = k > 0.78 && road.length > 0
+        canopy.geometry = dense ? denseCrown : crown
+      },
       dispose() {
+        pavement.geometry.dispose()
         lamps.geometry.dispose()
         tex.dispose()
         tile.material.dispose()
@@ -516,13 +627,17 @@ export function scenery() {
   return {
     ground,
     detail,
+    sun,
     facade,
     dusk,
     clock,
     eye,
     dispose() {
+      sun.dispose()
+      denseCrown.dispose()
       facade.dispose()
       lettering.dispose()
+      roadSurface.dispose()
       leaves.dispose()
       crown.dispose()
       groundPlane.dispose()

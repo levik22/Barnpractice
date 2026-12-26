@@ -1,3 +1,4 @@
+import { ferry } from './ferry.ts'
 import type { Place } from './places.ts'
 import * as T from 'three'
 import { scenery, structures, span, clamp, type City, type Point } from './scenery'
@@ -33,6 +34,8 @@ export function renderCity(
   const scene = new T.Scene(),
     assets = scenery(),
     loader = new T.TextureLoader()
+  const ship = ferry(assets.dusk, assets.clock)
+  scene.add(ship.group)
   const camera = new T.PerspectiveCamera(33, 1, 1, 150000)
   const lineGeo = new T.BufferGeometry().setFromPoints(
     data.outline.map(([x, z]) => new T.Vector3(x, 1, z)),
@@ -107,7 +110,7 @@ export function renderCity(
   function drop(tile: Tile) {
     const item = tile.detail
     if (item) {
-      scene.remove(item.tile, item.cars, item.canopy, item.lamps)
+      scene.remove(item.tile, item.cars, item.canopy, item.lamps, item.pavement)
       item.dispose()
       tile.detail = undefined
     }
@@ -120,16 +123,24 @@ export function renderCity(
     try {
       const response = await fetch(path + '.json')
       if (!response.ok) throw Error('Tile ' + path)
-      const { trees: forest, routes } = await response.json()
+      const { trees: forest, routes, road = [] } = await response.json()
       if (disposed || !active.has(tile)) return
       texture = await loader.loadAsync(path + '.webp')
       if (disposed || !active.has(tile)) {
         texture.dispose()
         return
       }
-      const part = assets.detail(texture, tile.i * span, tile.j * span, forest, routes, tile.n + 5)
+      const part = assets.detail(
+        texture,
+        tile.i * span,
+        tile.j * span,
+        forest,
+        routes,
+        tile.n + 5,
+        road,
+      )
       tile.detail = part
-      scene.add(part.tile, part.cars, part.canopy, part.lamps)
+      scene.add(part.tile, part.cars, part.canopy, part.lamps, part.pavement)
     } catch (e) {
       texture?.dispose()
       tile.until = performance.now() + 15000
@@ -150,6 +161,7 @@ export function renderCity(
       const visible = houses && t.dist < range + span
       if (visible && !t.block && data.blocks[t.n].length && made < 3) {
         t.block = new T.Mesh(structures(data, t.n), assets.facade)
+        t.block.layers.enable(2)
         scene.add(t.block)
         made++
       }
@@ -162,8 +174,11 @@ export function renderCity(
         drop(t)
         continue
       }
-      if (t.detail) t.detail.canopy.visible = trees
-      else if (!t.loading && loading < 3 && time >= (t.until || 0) && time - lastMove > 50) void load(t)
+      if (t.detail) {
+        t.detail.canopy.visible = trees && t.detail.canopy.count > 0
+        t.detail.lod(k > 1.17 && t.dist < 1250, k)
+      } else if (!t.loading && loading < 3 && time >= (t.until || 0) && time - lastMove > 50)
+        void load(t)
     }
     return made === 3 || time - lastMove <= 50
   }
@@ -297,7 +312,7 @@ export function renderCity(
         x: cmd.pos[0],
         z: cmd.pos[1],
         zoom: Math.max(0.4, k) / base,
-        pitch: cmd.kind === 'capital' ? 1.06 : cmd.mall ? 1.06 : 1.04,
+        pitch: cmd.kind === 'bridge' ? 1.09 : cmd.kind === 'capital' || cmd.mall ? 1.06 : 1.04,
         elevation: cmd.height * (cmd.mall ? 0.2 : 0.43),
         angle: goal.angle + Math.atan2(Math.sin(diff), Math.cos(diff)),
       })
@@ -421,7 +436,10 @@ export function renderCity(
       assets.dusk.value = s.night
       edge.visible = k < 0.2
       markers(k, a)
+      const refresh = dirty
       dirty = updateTiles(k, time)
+      const wet = x > 1800 || z > 2200 || z < -3500
+      assets.sun.update(renderer, scene, camera, x, z, eye, s.night, refresh && !change, wet)
     }
     assets.clock.value = moving / 1000
     for (const t of active)
@@ -429,6 +447,8 @@ export function renderCity(
         t.detail.lamps.visible = s.night > 0.02
         t.detail.drive(moving / 1000)
       }
+    ship.group.visible = k > 0.22 && Math.hypot(x - 3019, z - 3811) < 2200
+    if (ship.group.visible) ship.update(moving / 1000)
     renderer.render(scene, camera)
   }
   paint(0)
@@ -446,6 +466,7 @@ export function renderCity(
       edge.material.dispose()
       baseTexture.dispose()
       ground.material.dispose()
+      ship.dispose()
       assets.dispose()
       renderer.dispose()
       renderer.domElement.remove()

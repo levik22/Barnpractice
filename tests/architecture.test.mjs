@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { places } from '../src/places.ts'
 import { architecture } from '../src/architecture.ts'
+import { deck, bridgeLength, vehicleLift, bridgeAngle } from '../src/crossing.ts'
+import { sailing } from '../src/ferry.ts'
 const city = JSON.parse(fs.readFileSync(new URL('../public/city/index.json', import.meta.url)))
 test('Каталог без повторов и привязка объектов к локальной карте', () => {
   assert.equal(places.filter((p) => p.mall).length, 67)
@@ -49,6 +51,26 @@ test('Геометрия всех моделей конечна, высоты ш
           if (Math.hypot(pos[i] - x, pos[i + 2] - z) < 2) top = Math.max(top, pos[i + 1])
         assert.equal(top, h)
       }
+    }
+  }
+})
+
+test('Высота движения совпадает с настилом моста, теплоход проходит между опорами', () => {
+  for (let u = 0; u <= bridgeLength; u += 10) {
+    const x = 2608 + Math.cos(bridgeAngle) * u,
+      z = 3581 + Math.sin(bridgeAngle) * u
+    assert(Math.abs(vehicleLift(x, z) - deck(u)) < 0.001)
+  }
+  assert.equal(vehicleLift(415, 1340), 0)
+  for (let t = 0; t <= 485; t += 0.25) {
+    const { x, z, angle } = sailing(t)
+    for (let j = 0; j < 12; j++) {
+      const u = (bridgeLength * (j + 0.5)) / 12
+      const a = 2608 + Math.cos(bridgeAngle) * u - x,
+        b = 3581 + Math.sin(bridgeAngle) * u - z
+      const across = Math.abs(a * Math.sin(angle) - b * Math.cos(angle))
+      const along = Math.abs(a * Math.cos(angle) + b * Math.sin(angle))
+      assert(along > 35 || across > 9, 'Траектория проходит у опоры ' + j)
     }
   }
 })

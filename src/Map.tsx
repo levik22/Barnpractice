@@ -474,7 +474,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
                 >
                   Обзор города
                 </button>
-                {['Здания', 'Деревья', 'Движение машин', 'Названия улиц'].map((l, i) => (
+                {['Здания', 'Деревья', 'Движение и волны', 'Названия улиц'].map((l, i) => (
                   <label key={l}>
                     {l}
                     <input
