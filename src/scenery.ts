@@ -1,3 +1,5 @@
+import { fixtures } from './furniture.ts'
+import { Traffic, type Street } from './traffic.ts'
 import { streets, streetSurface, asphalt } from './pavement.ts'
 import { lighting, occlusion, river } from './light.ts'
 import { bridgeAngle, bridgeLength, deck, vehicleLift } from './crossing.ts'
@@ -12,6 +14,7 @@ export type City = {
   bounds: number[]
   outline: Point[]
   blocks: Block[][]
+  corrections?: Record<string, Point[][][]>
   labels: [string, number[][]][]
 }
 export const span = 1458
@@ -29,6 +32,10 @@ const atmosphere = `
   vec3 p3=fract(vec3(p.xyx)*.1031);
   p3+=dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
+ }
+ float grainAt(vec2 p){
+  float fade=1.-smoothstep(.38,1.45,max(fwidth(p.x),fwidth(p.y)));
+  return (hash(floor(p))-.5)*fade;
  }
  float noise(vec2 p){
   vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -88,22 +95,22 @@ const wallFragment =
     float v=dot(world.xz-vec2(2608.,3581.),vec2(-.4886,.87252));
     float pool=exp(-pow(abs(mod(u+15.76,31.516)-15.76)*.11,2.));
     lit=vec3(.96,.54,.25)*(.09+pool*.52)*(1.-smoothstep(6.,15.,abs(v)));
-    c+=.06*(hash(floor(world.xz*4.))-.5);
+    c+=.06*grainAt(world.xz*4.);
   }else if(side< -5.5){
     c*=.98+.02*noise(world.xy*.64);
     c*=1.-.085*(1.-smoothstep(.0,.034,fract(coord.x)));
     lit=c*.18*smoothstep(.15,.92,fract(world.y*.15));
   }else if(side< -4.5){
-    c*=.93+.065*sin(dot(world.xz,vec2(4.,3.)));
+    c*=.93+.065*sin(dot(world.xz,vec2(4.,3.)))*(1.-smoothstep(.16,.6,fwidth(world.x)+fwidth(world.z)));
   }else if(side< -3.5){
-    c*=1.08+.11*sin(world.x*3.+world.z*3.);
+    c*=1.08+.11*sin(world.x*3.+world.z*3.)*(1.-smoothstep(.25,1.1,fwidth(world.x+world.z)));
     lit=c*.56;
   }else if(side< -2.5){
     vec2 grid=fract(coord);
     vec3 pane=mix(vec3(.096,.169,.225),vec3(.44,.67,.81),smoothstep(.15,1.,grid.y)*.45+.36);
-    float mullion=smoothstep(.01,.055,min(grid.x,grid.y));
+    float mullion=mix(.89,smoothstep(.01,.055,min(grid.x,grid.y)),1.-smoothstep(.15,.55,px));
     c=mix(vec3(.19,.22,.24),pane*(.81+.28*noise(world.xz*.08)),mullion);
-    lit=vec3(.87,.64,.38)*mullion*(.24+.38*hash(floor(coord)));
+    lit=vec3(.87,.64,.38)*mullion*(.24+.38*mix(hash(floor(coord)),.5,smoothstep(.18,.6,px)));
   }else if(side< -1.5){
     vec4 ink=texture2D(lettering,coord);
     if(ink.a<.42) discard;
@@ -113,8 +120,8 @@ const wallFragment =
 
    vec2 pane=fract(coord);
    vec2 apartment=floor(coord);
-   float rng=hash(apartment+floor(albedo.rg*20.));
-   float near=1.-smoothstep(.3,1.45,px);
+   float rng=hash(apartment+floor(albedo.rg*20.+.0003));
+   float near=1.-smoothstep(.18,.69,px);
    float border=abs(pane.x-.5);
    float bands=smoothstep(.82,.88,pane.y);
    c*=1.-near*(.09*bands+.085*(1.-smoothstep(.01,.055,pane.x)));
@@ -131,12 +138,17 @@ const wallFragment =
    vec3 glass=mix(vec3(.15,.21,.26),vec3(.55,.69,.76),rng*.67+.28*pane.y);
    glass*=1.-.5*smoothstep(.62,.8,pane.y);
    glass+=.18*(1.-smoothstep(.01,.035,border));
+   float aa=clamp(px*.44,.018,.23);
+   float horizontal=1.-smoothstep(.26-aa,.26+aa,border);
+   float vertical=smoothstep(.18-aa,.18+aa,pane.y)*(1.-smoothstep(.77-aa,.77+aa,pane.y));
+   win=mix(win,horizontal*vertical,smoothstep(.045,.17,px));
    c=mix(c,glass*clamp(albedo.g*1.6,.6,1.),near*win);
    c*=.93+.07*near;
    c*=.64+.36*smoothstep(0.,6.,world.y);
-   if(rng>.52)lit=mix(vec3(1.,.62,.24),vec3(1.,.93,.77),rng*rng)*win*(.44+.56*near)*(.45+.56*rng);
+   if(rng>.52)lit=mix(vec3(1.,.62,.24),vec3(1.,.93,.77),rng*rng)*win*near*(.45+.56*rng);
+   lit+=vec3(.113,.091,.068)*(1.-near);
    if(near>.5){
-     float balcony=float(side>1.5 && side<2.5 && mod(apartment.x,5.)<1.);
+     float balcony=float(side>1.5 && side<2.5 && mod(apartment.x,5.)<1.)*smoothstep(.5,.8,near);
      c*=1.-.19*balcony*float(pane.y>.73);
      c+=.11*balcony*float(pane.y<.34);
    }
@@ -144,7 +156,7 @@ const wallFragment =
    vec2 grid=fract(world.xz*.19);
    float grime=noise(world.xz*.6);
    c*=.97+.045*grime;
-   c-=.035*float(min(grid.x,grid.y)<.04);
+   c-=.035*(1.-smoothstep(.01,.055,min(grid.x,grid.y)))*(1.-smoothstep(.16,1.4,px));
   }
   float shade=sunShadow();
   c*=mix(vec3(1.),vec3(.66,.735,.84),shade);
@@ -174,7 +186,7 @@ const groundFragment =
   vec4 sampleColor=texture2D(plan,vUv);
   if(sampleColor.a<.45)discard;
   vec3 c=sampleColor.rgb;
-  float grain=hash(floor(world.xz*1.5));
+  float grain=.5+grainAt(world.xz*1.5);
   float close=1.-smoothstep(800.,3500.,eye);
   float green=smoothstep(.017,.08,c.g-c.r)*smoothstep(.01,.08,c.g-c.b);
   c+=close*(grain-.5)*.043;
@@ -204,7 +216,7 @@ const groundFragment =
    vec3 blurred=texture2D(plan,vUv+delta).rgb+texture2D(plan,vUv-delta).rgb+
        texture2D(plan,vUv+vec2(delta.x,-delta.y)).rgb+texture2D(plan,vUv+vec2(-delta.x,delta.y)).rgb;
    c+=close*(sampleColor.rgb-blurred*.25)*.66;
-   c+=close*(hash(floor(world.xz*6.))-.5)*.064;
+   c+=close*grainAt(world.xz*6.)*.064;
    c*=mix(vec3(1.),vec3(.718,.765,.832),sunShadow());
    float road=(1.-smoothstep(.05,.12,abs(c.r-c.g)+abs(c.b-c.g)))*(1.-smoothstep(.32,.54,c.g));
    float pool=noise(world.xz*.056);
@@ -300,69 +312,79 @@ export function structures(city: City, tile: number) {
   }
   const lip = rgb(0xebe6d9),
     units = rgb(0xbeb9ad)
-  for (const [id, [height, ring]] of blocks.entries()) {
+  for (const [id, [height, original]] of blocks.entries()) {
     if (replaced.has(tile + '.' + id)) continue
-    if (ring.length < 3) continue
-    const main = Math.hypot(ring[0][0] - 387, ring[0][1] - 1231) < 2
-    const h = clamp(height, 3, 110) * 1.12
-    const low = h < 7
-    const facade = rgb(main ? 0x9abad8 : pick(homes)),
-      roof = rgb(main ? 0x4677a4 : pick(low ? shingles : tops))
-    // A low hipped roof for compact four-sided houses. Larger buildings use flat roofs.
-    const sides = ring.map(([x, z], i) =>
-      Math.hypot(x - ring[(i + 1) % ring.length][0], z - ring[(i + 1) % ring.length][1]),
-    )
-    if (low && ring.length === 4 && Math.max(...sides) < 23 && Math.min(...sides) > 4) {
-      const x = ring.reduce((s, p) => s + p[0], 0) / 4,
-        z = ring.reduce((s, p) => s + p[1], 0) / 4
-      const rise = Math.min(3, Math.min(...sides) * 0.32)
-      for (let j = 0; j < 4; j++) {
-        const a = ring[j],
-          b = ring[(j + 1) % 4]
-        const light = 0.85 + (0.27 * (a[1] - b[1] + (b[0] - a[0]) * 0.4)) / sides[j]
-        const n = pos.length / 3
-        vertex(a, h, roof, light, 0, 0, -1)
-        vertex(b, h, roof, light, 0, 0, -1)
-        vertex([x, z], h + rise, roof, light, 0, 0, -1)
-        indices.push(n, n + 1, n + 2)
-        wall(a, b, 0, h, facade, 1)
+    const correction = city.corrections?.[tile + '.' + id]
+    for (const [ring, ...holes] of correction || [[original]]) {
+      if (ring.length < 3) continue
+      const main = Math.hypot(ring[0][0] - 387, ring[0][1] - 1231) < 2
+      const h = clamp(height, 3, 110) * 1.12
+      const low = h < 7
+      const facade = rgb(main ? 0x9abad8 : pick(homes)),
+        roof = rgb(main ? 0x4677a4 : pick(low ? shingles : tops))
+      // A low hipped roof for compact four-sided houses. Larger buildings use flat roofs.
+      const sides = ring.map(([x, z], i) =>
+        Math.hypot(x - ring[(i + 1) % ring.length][0], z - ring[(i + 1) % ring.length][1]),
+      )
+      if (
+        !correction &&
+        low &&
+        ring.length === 4 &&
+        Math.max(...sides) < 23 &&
+        Math.min(...sides) > 4
+      ) {
+        const x = ring.reduce((s, p) => s + p[0], 0) / 4,
+          z = ring.reduce((s, p) => s + p[1], 0) / 4
+        const rise = Math.min(3, Math.min(...sides) * 0.32)
+        for (let j = 0; j < 4; j++) {
+          const a = ring[j],
+            b = ring[(j + 1) % 4]
+          const light = 0.85 + (0.27 * (a[1] - b[1] + (b[0] - a[0]) * 0.4)) / sides[j]
+          const n = pos.length / 3
+          vertex(a, h, roof, light, 0, 0, -1)
+          vertex(b, h, roof, light, 0, 0, -1)
+          vertex([x, z], h + rise, roof, light, 0, 0, -1)
+          indices.push(n, n + 1, n + 2)
+          wall(a, b, 0, h, facade, 1)
+        }
+        continue
       }
-      continue
-    }
-    const faces = T.ShapeUtils.triangulateShape(
-      ring.map(([x, z]) => new T.Vector2(x, z)),
-      [],
-    )
-    const n = pos.length / 3
-    for (const p of ring) vertex(p, h, roof, 1, p[0], p[1], 0)
-    for (const f of faces) indices.push(n + f[0], n + f[1], n + f[2])
-    const kind = random() > 0.42 ? 1 : 2
-    for (let m = 0; m < ring.length; m++) {
-      const p = ring[m],
-        q = ring[(m + 1) % ring.length],
-        dx = q[0] - p[0],
-        dz = q[1] - p[1],
-        d = Math.hypot(dx, dz)
-      wall(p, q, 0, h, facade, d > 4 ? kind : -1)
-      if (low || d < 1) continue
-      wall(p, q, h - 0.48, h + 0.24, lip, -1)
-      if (d < 18) continue
-      // Place roof service structures along long edges, set back from the parapet.
-      const a = dx / d,
-        b = dz / d
-      for (let t = 7 + random() * 5; t < d - 6; t += 12 + random() * 8) {
-        const offset = 2 + random() * 2,
-          length = 1 + random() * 3,
-          top = h + 1 + random() * 1.7
-        const corner = (u: number, v: number): Point => [
-          p[0] + (t + u) * a - b * (offset + v),
-          p[1] + (t + u) * b + a * (offset + v),
-        ]
-        const box = [corner(0, 0), corner(length, 0), corner(length, 2), corner(0, 2)]
-        const m = pos.length / 3
-        for (const point of box) vertex(point, top, lip, 0.94, 0, 0, -1)
-        indices.push(m, m + 1, m + 2, m, m + 2, m + 3)
-        for (let k = 0; k < 4; k++) wall(box[k], box[(k + 1) % 4], h, top, units, -1)
+      const faces = T.ShapeUtils.triangulateShape(
+        ring.map(([x, z]) => new T.Vector2(x, z)),
+        holes.map((loop) => loop.map(([x, z]) => new T.Vector2(x, z))),
+      )
+      const n = pos.length / 3
+      for (const p of holes.length ? [ring, ...holes].flat() : ring)
+        vertex(p, h, roof, 1, p[0], p[1], 0)
+      for (const f of faces) indices.push(n + f[0], n + f[1], n + f[2])
+      const kind = random() > 0.42 ? 1 : 2
+      for (let m = 0; m < ring.length; m++) {
+        const p = ring[m],
+          q = ring[(m + 1) % ring.length],
+          dx = q[0] - p[0],
+          dz = q[1] - p[1],
+          d = Math.hypot(dx, dz)
+        wall(p, q, 0, low || d < 1 ? h : h - 0.48, facade, d > 4 ? kind : -1)
+        if (low || d < 1) continue
+        wall(p, q, h - 0.48, h + 0.24, lip, -1)
+        if (correction || d < 18) continue
+        // Place roof service structures along long edges, set back from the parapet.
+        const a = dx / d,
+          b = dz / d
+        for (let t = 7 + random() * 5; t < d - 6; t += 12 + random() * 8) {
+          const offset = 2 + random() * 2,
+            length = 1 + random() * 3,
+            top = h + 1 + random() * 1.7
+          const corner = (u: number, v: number): Point => [
+            p[0] + (t + u) * a - b * (offset + v),
+            p[1] + (t + u) * b + a * (offset + v),
+          ]
+          const box = [corner(0, 0), corner(length, 0), corner(length, 2), corner(0, 2)]
+          const m = pos.length / 3
+          for (const point of box) vertex(point, top, lip, 0.94, 0, 0, -1)
+          indices.push(m, m + 1, m + 2, m, m + 2, m + 3)
+          for (let k = 0; k < 4; k++) wall(box[k], box[(k + 1) % 4], h, top, units, -1)
+        }
       }
     }
   }
@@ -395,6 +417,8 @@ export function scenery() {
     fragmentShader: atmosphere + asphalt,
     side: T.DoubleSide,
   })
+  const cityObjects = fixtures(atmosphere, worldVertex, uniforms)
+  const traffic = new Traffic()
   const leaves = new T.ShaderMaterial({
     uniforms,
     vertexShader: treeVertex,
@@ -472,10 +496,21 @@ export function scenery() {
    if(abs(coord.x)<1.36&&coord.y>.62)c*=.83;
    if(coord.y<-.5||abs(coord.z)>1.03)c=vec3(.075,.078,.09);
    if(coord.y>.6 && coord.y<1.14)c=vec3(.08,.15,.22);
+   #ifdef PARKED
+    c*=mix(1.,.32,dusk)*(1.-.33*sunShadow());
+   #else
    c*=mix(1.,.47,dusk);
    if(abs(coord.x)>1.94 && abs(coord.z)>.52 && coord.y>-.2)c+=dusk*(coord.x>0.?vec3(1.,1.,.8):vec3(1.,.18,.03));
+   #endif
    gl_FragColor=vec4(mist(c),1.);
  }`,
+  })
+  const hiddenMatrix = new T.Matrix4().makeScale(0, 0, 0)
+  const parkedPaint = new T.ShaderMaterial({
+    uniforms,
+    defines: { PARKED: 1 },
+    vertexShader: enamel.vertexShader,
+    fragmentShader: enamel.fragmentShader,
   })
   const glow = new T.ShaderMaterial({
     uniforms,
@@ -519,12 +554,13 @@ export function scenery() {
     x: number,
     z: number,
     trees: number[][],
-    routes: number[][],
+    street: Street = { parked: [], benches: [], lights: [], signals: [], lanes: [] },
     seed: number,
     road: number[][],
   ) {
     const tile = ground(tex, x, z, span, span)
     tile.position.y = 0.12
+    tile.renderOrder = 1
     const pavement = streets(road, x, z, span, roadSurface)
     const random = rng(seed),
       dummy = new T.Object3D(),
@@ -548,29 +584,10 @@ export function scenery() {
       color.set(pine ? 0x367855 : greens[Math.floor(random() * greens.length)]).convertLinearToSRGB()
       canopy.setColorAt(j, color)
     })
-    const paths = routes.flatMap((route) =>
-      Array.from(
-        { length: Math.min(14, Math.ceil(Math.hypot(route[2] - route[0], route[3] - route[1]) / 50)) },
-        () => route,
-      ),
-    )
+    const furniture = cityObjects.build(street)
     const lights: number[] = []
-    for (const [x, z, u, v] of routes) {
-      const length = Math.hypot(u - x, v - z)
-      for (let t = 12; t < length; t += 32) {
-        const a = (u - x) / length,
-          b = (v - z) / length
-        const px = x + a * t + b * 6,
-          pz = z + b * t - a * 6
-        if (
-          px >= tile.position.x - span / 2 &&
-          px < tile.position.x + span / 2 &&
-          pz >= tile.position.z - span / 2 &&
-          pz < tile.position.z + span / 2
-        )
-          lights.push(px, 6 + vehicleLift(px, pz), pz)
-      }
-    }
+    for (const [u, v, a] of street.lights)
+      lights.push(u + 2.07 * Math.cos(a), 7.89, v + 2.07 * Math.sin(a))
     for (let i = 0; i < 30; i++) {
       const u = (i * bridgeLength) / 30
       const a = 2608 + Math.cos(bridgeAngle) * u,
@@ -581,40 +598,59 @@ export function scenery() {
       new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(lights, 3)),
       glow,
     )
-    const cars = new T.InstancedMesh(body, enamel, paths.length)
-    cars.visible = paths.length > 0
-    const colors = [0xf1eddf, 0xe3b032, 0x253346, 0x28598d, 0xc43828, 0xedeef1, 0x95afb6, 0x394550]
-    paths.forEach((_, j) => cars.setColorAt(j, color.set(colors[j % colors.length])))
-    function drive(t: number) {
-      paths.forEach(([a, b, u, v], j) => {
-        const angle = Math.atan2(v - b, u - a),
-          dir = vehicleLift(a, b) > 0 ? 1 : j % 2 ? 1 : -1
-        let f = ((t * (7 + (j % 4))) / Math.hypot(v - b, u - a) + j * 0.391) % 1
-        if (dir === -1) f = 1 - f
-        dummy.position.set(
-          a + (u - a) * f - Math.sin(angle) * 2 * dir,
-          1.1 + vehicleLift(a + (u - a) * f, b + (v - b) * f),
-          b + (v - b) * f + Math.cos(angle) * 2 * dir,
-        )
-        dummy.rotation.y = -angle + (dir === 1 ? 0 : Math.PI)
-        dummy.scale.set(1.13, 1.05, 1.1)
+    const fleet = traffic.add(street, seed)
+    const drivers = fleet.blocks.flatMap((t) => t.drivers)
+    const cars = new T.InstancedMesh(body, enamel, drivers.length)
+    const colors = [
+      0xf1eddf, 0xe3b032, 0x253346, 0x28598d, 0xc43828, 0xedeef1, 0x95afb6, 0x394550, 0xe1e0e0,
+      0x9d302e, 0x535f68, 0x969da4, 0xf5f2ef, 0x474a50, 0x427180, 0xc5c4bb,
+    ]
+    const parked = new T.InstancedMesh(body, parkedPaint, street.parked.length)
+    parked.layers.enable(2)
+    if (street.parked.length) furniture.group.add(parked)
+    street.parked.forEach(([u, v, a, tint], j) => {
+      dummy.position.set(u, 1.04, v)
+      dummy.rotation.y = -a
+      dummy.scale.set(0.9 + random() * 0.17, 0.92 + random() * 0.29, 0.94 + random() * 0.09)
+      dummy.updateMatrix()
+      parked.setMatrixAt(j, dummy.matrix)
+      parked.setColorAt(j, color.set(colors[tint]))
+    })
+    dummy.scale.set(1.09, 1, 1.05)
+    drivers.forEach((car, i) => cars.setColorAt(i, color.set(colors[car.color])))
+    function drive() {
+      cars.visible = drivers.length > 0
+      for (const [i, car] of drivers.entries()) {
+        const p = car.pose
+        if (!p) {
+          cars.setMatrixAt(i, hiddenMatrix)
+          continue
+        }
+        dummy.position.set(p.x, 1.08 + p.y, p.z)
+        dummy.rotation.y = -Math.atan2(p.s, p.c)
         dummy.updateMatrix()
-        cars.setMatrixAt(j, dummy.matrix)
-      })
+        cars.setMatrixAt(i, dummy.matrix)
+      }
       cars.instanceMatrix.needsUpdate = true
+      cars.boundingSphere = null
     }
     return {
       tile,
       canopy,
       pavement,
+      props: furniture.group,
       cars,
       lamps,
       drive,
       lod(dense: boolean, k: number) {
+        furniture.lod(k)
+        parked.visible = k > 0.69
         pavement.visible = k > 0.78 && road.length > 0
         canopy.geometry = dense ? denseCrown : crown
       },
       dispose() {
+        traffic.drop(fleet)
+        furniture.dispose()
         pavement.geometry.dispose()
         lamps.geometry.dispose()
         tex.dispose()
@@ -626,6 +662,7 @@ export function scenery() {
   }
   return {
     ground,
+    traffic,
     detail,
     sun,
     facade,
@@ -633,6 +670,8 @@ export function scenery() {
     clock,
     eye,
     dispose() {
+      cityObjects.dispose()
+      parkedPaint.dispose()
       sun.dispose()
       denseCrown.dispose()
       facade.dispose()

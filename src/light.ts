@@ -14,7 +14,12 @@ export function lighting() {
   }
   let shadow: T.WebGLRenderTarget | undefined, mirror: T.WebGLRenderTarget | undefined
   const sun = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 4200)
-  const depth = new T.MeshDepthMaterial({ side: T.DoubleSide })
+  const depth = new T.MeshDepthMaterial({
+    side: T.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: 1.35,
+    polygonOffsetUnits: 1,
+  })
   const reflected = new T.PerspectiveCamera()
   const flip = new T.Matrix4().makeScale(1, -1, 1)
   const center = new T.Vector3()
@@ -58,7 +63,14 @@ export function lighting() {
         oldRadius = radius
         previousLayers = scene.children.length
         const unit = 2 * radius * uniforms.texel.value
-        center.set(Math.round(x / unit) * unit, 0, Math.round(z / unit) * unit)
+        // Snap in the light's image plane so a pan changes shadow samples by whole texels.
+        center.set(x, 0, z)
+        sun.position.set(-0.78, 1, -0.32)
+        sun.lookAt(0, 0, 0)
+        center.applyQuaternion(sun.quaternion.clone().invert())
+        center.x = Math.round(center.x / unit) * unit
+        center.y = Math.round(center.y / unit) * unit
+        center.applyQuaternion(sun.quaternion)
         sun.position.set(-0.78, 1, -0.32).normalize().multiplyScalar(2100).add(center)
         sun.lookAt(center)
         sun.left = -radius

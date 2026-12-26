@@ -110,7 +110,7 @@ export function renderCity(
   function drop(tile: Tile) {
     const item = tile.detail
     if (item) {
-      scene.remove(item.tile, item.cars, item.canopy, item.lamps, item.pavement)
+      scene.remove(item.tile, item.cars, item.canopy, item.lamps, item.pavement, item.props)
       item.dispose()
       tile.detail = undefined
     }
@@ -123,7 +123,7 @@ export function renderCity(
     try {
       const response = await fetch(path + '.json')
       if (!response.ok) throw Error('Tile ' + path)
-      const { trees: forest, routes, road = [] } = await response.json()
+      const { trees: forest, street, road = [] } = await response.json()
       if (disposed || !active.has(tile)) return
       texture = await loader.loadAsync(path + '.webp')
       if (disposed || !active.has(tile)) {
@@ -135,12 +135,12 @@ export function renderCity(
         tile.i * span,
         tile.j * span,
         forest,
-        routes,
+        street,
         tile.n + 5,
         road,
       )
       tile.detail = part
-      scene.add(part.tile, part.cars, part.canopy, part.lamps, part.pavement)
+      scene.add(part.tile, part.cars, part.canopy, part.lamps, part.pavement, part.props)
     } catch (e) {
       texture?.dispose()
       tile.until = performance.now() + 15000
@@ -422,7 +422,7 @@ export function renderCity(
     if (dirty || change) {
       const eye = h / (2 * Math.tan((camera.fov * Math.PI) / 360) * k)
       assets.eye.value = eye
-      camera.near = eye * 0.035
+      camera.near = Math.min(eye * 0.14, Math.max(eye * 0.035, eye * 0.46 - 85))
       camera.far = eye * 5 + 5000
       camera.setViewOffset(w, h, -left / 2, bottom / 2 - (w <= 760 ? 24 : 0), w, h)
       camera.position.set(
@@ -442,10 +442,11 @@ export function renderCity(
       assets.sun.update(renderer, scene, camera, x, z, eye, s.night, refresh && !change, wet)
     }
     assets.clock.value = moving / 1000
+    assets.traffic.tick(moving / 1000)
     for (const t of active)
       if (t.detail) {
         t.detail.lamps.visible = s.night > 0.02
-        t.detail.drive(moving / 1000)
+        t.detail.drive()
       }
     ship.group.visible = k > 0.22 && Math.hypot(x - 3019, z - 3811) < 2200
     if (ship.group.visible) ship.update(moving / 1000)
