@@ -1,3 +1,4 @@
+import { statuary } from './statuary.ts'
 import { bridgeAngle, bridgeLength, deck } from './crossing.ts'
 import * as T from 'three'
 import { places, type Place } from './places.ts'
@@ -542,38 +543,8 @@ export function architecture(tile: number, city: City, data: MeshData) {
         f.sign('БАРНАУЛ', 0, j * 0.18, 1, 59, 8, j === 4 ? 0xffffff : 0x9ca5ac)
       return
     }
-    if (p.kind === 'victory') {
-      post(x, z, 0.1, 0.4, 12, stone)
-      for (let i = 0; i < 5; i++) {
-        const a = (tau * i) / 5
-        frame(x + 2 * Math.cos(a), z + 2 * Math.sin(a), a).box(0, 0, 0.4, 24, 3.8, 1.5, 0xbdb6a9)
-      }
-      f.box(0, 9, 0.4, 1.1, 6, 3, slate)
-      lathe(
-        x,
-        z,
-        [
-          [0.45, 3],
-          [2, 2],
-          [4, 0],
-        ],
-        bronze,
-      )
-      return
-    }
-    if (p.height === 6) {
-      post(x, z, 0, 0.3, 5, 0xb69b86)
-      post(x, z, 0.3, 5.6, 0.65, 0xac6c50)
-      lathe(
-        x,
-        z,
-        [
-          [5.6, 1],
-          [6, 1],
-          [6.05, 0],
-        ],
-        gold,
-      )
+    if (p.kind !== 'pillar') {
+      statuary(p, data, f.sign)
       return
     }
     for (let i = 0; i < 4; i++)

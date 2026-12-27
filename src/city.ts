@@ -1,5 +1,5 @@
 import { ferry } from './ferry.ts'
-import type { Place } from './places.ts'
+import { monumentView, type Place } from './places.ts'
 import * as T from 'three'
 import { scenery, structures, span, clamp, type City, type Point } from './scenery'
 
@@ -16,6 +16,7 @@ export type CameraAction =
   | 'whole'
   | 'daylight'
   | 'captions'
+  | 'statues'
   | Point
   | Place
 export const start: Point = [415, 1340]
@@ -67,9 +68,11 @@ export function renderCity(
     frame = 0,
     last = 0,
     moving = 0
+  let viewingMonument = false
   let houses = true,
     trees = true,
     names = true,
+    statuePins = true,
     disposed = false,
     loading = 0,
     lastMove = 0
@@ -200,7 +203,7 @@ export function renderCity(
   if (drawer) observer.observe(drawer)
   size()
   function limit() {
-    goal.zoom = clamp(goal.zoom, minScale / base, Math.max(6, 10 / base))
+    goal.zoom = clamp(goal.zoom, minScale / base, Math.max(6, 145 / base))
     const [l, t, r, b] = data.bounds
     goal.x = clamp(goal.x, l, r)
     goal.z = clamp(goal.z, t, b)
@@ -238,7 +241,8 @@ export function renderCity(
   function zoom(scale: number, x = (w + left) / 2, y = (h - bottom) / 2 + (w <= 760 ? 24 : 0)) {
     const anchor = goal.elevation ? null : point(x, y),
       prev = goal.zoom
-    goal.zoom = clamp(prev * scale, minScale / base, Math.max(6, 10 / base))
+    goal.zoom = clamp(prev * scale, minScale / base, Math.max(6, 145 / base))
+    if (goal.zoom * base < 3) viewingMonument = false
     if (goal.zoom * base < 1) goal.elevation = 0
     if (anchor) {
       goal.x += (anchor.x - s.x) * (1 - prev / goal.zoom)
@@ -282,11 +286,12 @@ export function renderCity(
       goal.angle -= Math.atan2(Math.sin(a), Math.cos(a))
     } else if (e.buttons === 2 || e.shiftKey) {
       goal.angle -= (x - p[0]) * 0.009
-      goal.pitch = clamp(goal.pitch + (y - p[1]) * 0.006, 0.001, 1.05)
+      goal.pitch = clamp(goal.pitch + (y - p[1]) * 0.006, 0.001, 1.21)
     } else {
       const a = point(...p),
         b = point(x, y)
       if (a && b) {
+        viewingMonument = false
         goal.elevation = 0
         goal.x += a.x - b.x
         goal.z += a.z - b.z
@@ -300,20 +305,27 @@ export function renderCity(
     zoom(Math.exp(-clamp(e.deltaY, -150, 150) * (e.ctrlKey ? 0.009 : 0.0029)), e.offsetX, e.offsetY)
   }
   function action(cmd: CameraAction) {
+    if (typeof cmd === 'object' || cmd === 'reset' || cmd === 'whole')
+      viewingMonument = !!(typeof cmd === 'object' && !Array.isArray(cmd) && cmd.monument)
     if (typeof cmd === 'object' && !Array.isArray(cmd)) {
       const width = w <= 760 ? w - 42 : w - 140
-      const k = Math.min(
-        9,
-        width / cmd.span,
-        (h - (w <= 760 ? 168 : 150)) / Math.max(cmd.height * 1.5, cmd.span * 0.6),
-      )
-      const diff = cmd.angle - goal.angle
+      const view = cmd.monument ? monumentView(cmd, w, h) : null
+      const k =
+        view?.scale ??
+        Math.min(
+          9,
+          width / cmd.span,
+          (h - (w <= 760 ? 168 : 150)) / Math.max(cmd.height * 1.5, cmd.span * 0.6),
+        )
+      const diff = (view?.angle ?? cmd.angle) - goal.angle
       Object.assign(goal, {
         x: cmd.pos[0],
         z: cmd.pos[1],
         zoom: Math.max(0.4, k) / base,
-        pitch: cmd.kind === 'bridge' ? 1.09 : cmd.kind === 'capital' || cmd.mall ? 1.06 : 1.04,
-        elevation: cmd.height * (cmd.mall ? 0.2 : 0.43),
+        pitch:
+          view?.pitch ??
+          (cmd.kind === 'bridge' ? 1.09 : cmd.kind === 'capital' || cmd.mall ? 1.06 : 1.04),
+        elevation: view?.elevation ?? cmd.height * (cmd.mall ? 0.2 : 0.43),
         angle: goal.angle + Math.atan2(Math.sin(diff), Math.cos(diff)),
       })
       houses = true
@@ -338,6 +350,7 @@ export function renderCity(
     else if (cmd === 'houses') houses = !houses
     else if (cmd === 'cars') traffic = !traffic
     else if (cmd === 'daylight') goal.night = 1 - goal.night
+    else if (cmd === 'statues') statuePins = !statuePins
     else if (cmd === 'captions') names = !names
     else zoom(cmd === 'in' ? 1.5 : 1 / 1.5)
     dirty = true
@@ -358,6 +371,12 @@ export function renderCity(
       const [u, v, level] = node.dataset.pos!.split(',').map(Number)
       const [X, Y, depth] = project(u, houses ? level || 0 : 0, v)
       let hide = depth > 1 || depth < 0 || X < 0 || Y < 0 || X > w || Y > h || node.hidden
+      if (node.classList.contains('sculpture-pin'))
+        hide ||=
+          !statuePins ||
+          !houses ||
+          k < (node.dataset.major === 'yes' ? 1.16 : 2.5) ||
+          parent.classList.contains('tour')
       if (node.classList.contains('far')) hide ||= close
       else hide ||= !close
       if (
@@ -378,7 +397,7 @@ export function renderCity(
       }
     }
     let used = 0
-    if (names && k > 0.36)
+    if (names && k > 0.36 && k < 18)
       for (const { label, x, z, a, l } of labels) {
         if (used === streetPool.length) break
         if (l * k < 95 || Math.abs(x - s.x) > (w * 1.55) / k || Math.abs(z - s.z) > (h * 2) / k)
@@ -414,7 +433,11 @@ export function renderCity(
     }
     if (!dirty && !change && (!traffic || time - last < 48 || active.size === 0)) return
     const { angle: a, x, z } = s,
-      k = s.zoom * base,
+      // Lift over intervening blocks while moving between distant close-ups.
+      remaining = Math.hypot(goal.x - x, goal.z - z),
+      k = viewingMonument
+        ? Math.min(s.zoom * base, Math.max(0.7, (h * 1.04) / Math.max(0.001, remaining)))
+        : s.zoom * base,
       p = s.pitch
     if (change && Math.abs(goal.zoom - s.zoom) * base > 0.06) lastMove = time
     moving += traffic ? Math.min(time - last, 100) : 0
@@ -422,7 +445,10 @@ export function renderCity(
     if (dirty || change) {
       const eye = h / (2 * Math.tan((camera.fov * Math.PI) / 360) * k)
       assets.eye.value = eye
-      camera.near = Math.min(eye * 0.14, Math.max(eye * 0.035, eye * 0.46 - 85))
+      camera.near =
+        viewingMonument && k > 3
+          ? eye * 0.46
+          : Math.min(eye * 0.14, Math.max(eye * 0.035, eye * 0.46 - 85))
       camera.far = eye * 5 + 5000
       camera.setViewOffset(w, h, -left / 2, bottom / 2 - (w <= 760 ? 24 : 0), w, h)
       camera.position.set(

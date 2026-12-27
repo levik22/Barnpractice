@@ -1,7 +1,8 @@
-import { places, type Place } from './places'
+import { places, statues, placeGroup, type Place } from './places'
 import { useEffect, useRef, useState } from 'react'
 import {
   SlidersHorizontal,
+  PersonStanding,
   ShoppingBag,
   ChevronLeft,
   Sun,
@@ -79,13 +80,16 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
   const results: [string, Point, Place?][] = []
   const q = normalize(query)
   for (const p of places) {
-    if (category && category !== (p.mall ? 2 : 1)) continue
-    if (
-      normalize(
-        p.title + ' ' + p.aliases + ' ' + p.sign + (p.mall ? ' тц торговый центр' : ''),
-      ).includes(q)
+    if (category && category !== placeGroup(p)) continue
+    const index = normalize(
+      [
+        p.title,
+        p.aliases,
+        p.sign,
+        p.mall ? 'тц торговый центр' : p.monument ? 'памятник статуя скульптура мемориал' : '',
+      ].join(' '),
     )
-      results.push([p.title, p.pos, p])
+    if (q.split(/\s+/).every((word) => index.includes(word))) results.push([p.title, p.pos, p])
   }
   if (!category) results.push(...spots.filter(([name]) => normalize(name).includes(q)))
 
@@ -107,6 +111,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
     true,
     true,
     !matchMedia('(prefers-reduced-motion: reduce)').matches,
+    true,
     true,
   ])
   const list = cases
@@ -186,7 +191,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
         list[0])
   function step(delta: number) {
     if (!sight) return
-    const pool = places.filter((p) => p.mall === sight.mall)
+    const pool = places.filter((p) => placeGroup(p) === placeGroup(sight))
     const p = pool[(pool.indexOf(sight) + delta + pool.length) % pool.length]
     travel([p.title, p.pos, p])
   }
@@ -245,6 +250,19 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
             <GraduationCap size={19} />
             РАНХиГС
           </button>
+          {statues.map((p, i) => (
+            <button
+              key={p.title}
+              data-pos={[...p.pos, p.height + 0.45].join(',')}
+              data-major={i < 15 ? 'yes' : 'no'}
+              className="place sculpture-pin"
+              aria-label={p.title + ' на карте'}
+              title={p.title}
+              onClick={() => travel([p.title, p.pos, p])}
+            >
+              <PersonStanding size={18} strokeWidth={2.3} />
+            </button>
+          ))}
           {spots
             .filter((_, i) => [0, 1, 2, 5, 6, 7, 9].includes(i))
             .map(([name, pos]) => (
@@ -268,7 +286,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
           </button>
           <div className="mapdock glass">
             <button
-              title="Найти улицу или здание"
+              title="Найти улицу, здание или памятник"
               aria-expanded={popup === 'search'}
               onClick={() => {
                 group(0)
@@ -303,9 +321,9 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
             </button>
             <button
               aria-label="Места"
-              title="Здания и торговые центры"
+              title="Здания, торговые центры и памятники"
               onClick={() => {
-                group(1)
+                group(sight ? placeGroup(sight) : 1)
                 search('')
                 toggle('search')
               }}
@@ -321,7 +339,11 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
                       type="search"
                       autoFocus
                       aria-label="Улица или место"
-                      placeholder={['Улица или место', 'Здание или памятник', 'Название ТЦ'][category]}
+                      placeholder={
+                        ['Улица или место', 'Название здания', 'Название ТЦ', 'Имя или памятник'][
+                          category
+                        ]
+                      }
                       value={query}
                       onChange={(e) => {
                         search(e.target.value)
@@ -336,7 +358,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
                     </button>
                   </div>
                   <div className="find-options">
-                    {['Все', 'Здания', 'ТЦ'].map((name, i) => (
+                    {['Все', 'Здания', 'ТЦ', 'Памятники'].map((name, i) => (
                       <button
                         key={i}
                         aria-pressed={category === i}
@@ -353,7 +375,9 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
                 {matches.map(([title, pos, point], i) => (
                   <button key={i} onClick={() => travel([title, pos, point])}>
                     {point ? (
-                      point.mall ? (
+                      point.monument ? (
+                        <PersonStanding size={18} />
+                      ) : point.mall ? (
                         <ShoppingBag size={16} />
                       ) : (
                         <Landmark size={16} />
@@ -375,9 +399,14 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
               </button>
               <button
                 className="tour-title"
-                title="Показать здание"
+                title="Вернуть исходный ракурс"
                 onClick={() => travel([sight.title, sight.pos, sight])}
               >
+                {sight.monument && (
+                  <small>
+                    Памятники · {statues.indexOf(sight) + 1} из {statues.length}
+                  </small>
+                )}
                 {sight.title}
               </button>
               <button title="Следующее место" onClick={() => step(1)}>
@@ -386,6 +415,7 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
               <button
                 title="Закрыть просмотр"
                 onClick={() => {
+                  if (sight.monument) action(sight.pos)
                   visit(null)
                   hide(false)
                   setSmall(true)
@@ -474,19 +504,21 @@ export function CityMap({ state, open, begin, focus, setFocus }: Props) {
                 >
                   Обзор города
                 </button>
-                {['Здания', 'Деревья', 'Движение и волны', 'Названия улиц'].map((l, i) => (
-                  <label key={l}>
-                    {l}
-                    <input
-                      type="checkbox"
-                      checked={layers[i]}
-                      onChange={() => {
-                        setLayers(layers.map((v, j) => (j === i ? !v : v)))
-                        action((['houses', 'trees', 'cars', 'captions'] as const)[i])
-                      }}
-                    />
-                  </label>
-                ))}
+                {['Здания', 'Деревья', 'Движение и волны', 'Названия улиц', 'Метки памятников'].map(
+                  (l, i) => (
+                    <label key={l}>
+                      {l}
+                      <input
+                        type="checkbox"
+                        checked={layers[i]}
+                        onChange={() => {
+                          setLayers(layers.map((v, j) => (j === i ? !v : v)))
+                          action((['houses', 'trees', 'cars', 'captions', 'statues'] as const)[i])
+                        }}
+                      />
+                    </label>
+                  ),
+                )}
                 <button onClick={() => action('turn')}>Повернуть на 45°</button>
                 <button
                   onClick={() => {

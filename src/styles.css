@@ -1890,3 +1890,51 @@ button.mini.glass:hover {
     display: inline;
   }
 }
+.place.sculpture-pin {
+  background: #fffaf0;
+  color: #895225;
+  border: 1px solid #fff;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  box-shadow: 0 2px 6px #31221432;
+}
+.place.sculpture-pin:hover {
+  background: #ffdfaa;
+}
+.sculpture-pin::after {
+  width: 8px;
+  height: 8px;
+  bottom: -4px;
+}
+.night .sculpture-pin {
+  background: #493521;
+  color: #ffe3a7;
+  border-color: #cca66b;
+}
+.mapdock .find-options button {
+  flex: 1 0 auto;
+  padding: 0 6px;
+}
+.tour-title:has(small) {
+  display: block;
+  height: auto;
+  min-height: 40px;
+}
+.tour-title small {
+  display: block;
+  font-size: 11px;
+  font-weight: 550;
+  color: #835323;
+  letter-spacing: 0;
+  margin-bottom: 3px;
+}
+.night .tour-title small {
+  color: #ffd096;
+}
+@media (max-width: 365px) {
+  .mapdock .find-options button {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+}

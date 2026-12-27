@@ -1,3 +1,4 @@
+import { monuments } from './monuments.ts'
 import type { Point } from './scenery'
 export type Place = {
   title: string
@@ -11,6 +12,7 @@ export type Place = {
   aliases: string
   sign: string
   mall: boolean
+  monument?: { osm: string; radius: number }
 }
 export const places: Place[] = []
 // Keys are tile.block in the bundled 20261220 snapshot. The leading ring drives the main facade.
@@ -91,30 +93,6 @@ add(
   0xfffdf1,
   'нагорный парк набережная оби',
   'БАРНАУЛ',
-)
-add(
-  'pillar',
-  'Демидовский столп',
-  1631,
-  3138,
-  '130.pillar',
-  14,
-  63,
-  38,
-  0xc3b5a3,
-  'демидовская площадь обелиск',
-)
-add(
-  'victory',
-  'Мемориал Славы',
-  16,
-  851,
-  '111.victory',
-  24,
-  92,
-  118,
-  0xc7b5a9,
-  'площадь победы вечный огонь',
 )
 add(
   'merchant',
@@ -380,7 +358,7 @@ add('hotel', 'Гостиница «Барнаул»', 154, 1074, '111.649', 45, 
 add('arena', 'Карандин Арена', -7170, 689, '40.108', 16, 149, 25, 0xb6d2e7, 'динамо', 'КАРАНДИН АРЕНА')
 add('theatre', 'Кинотеатр «Мир»', 225, 885, '111.447', 13, 107, -80, 0xe4c89f, 'киномир', 'МИР')
 add('civic', 'Автовокзал', -76, 588, '94.1726', 10, 116, 43, 0xcfd4d9, 'автобусный', 'АВТОВОКЗАЛ')
-add('pillar', 'Нулевой километр', 1238, 1080, '111.km', 6, 52, 42, 0xb68668, 'площадь советов')
+
 add(
   'mall',
   'ТРЦ «Арена»',
@@ -520,3 +498,77 @@ add('mall', 'ТЦ «Эридан»', -4190, -368, '66.495', 9, 82, 21, 0xc36a43,
 add('mall', 'ТЦ «Юбилейный»', 406, -471, '110.50', 7, 62, 21, 0xc4913d, '', 'ЮБИЛЕЙНЫЙ')
 add('mall', 'ТЦ без названия · Балтийская', -5387, 1992, '55.334', 20, 62, 21, 0x4d637d, '', '')
 add('mall', 'ТЦ без названия · Павловский тракт', -6910, 779, '40.123', 7, 62, 21, 0x4777a6, '', '')
+
+const plaques: Record<string, string> = {
+  author: 'ШУКШИН',
+  engineer: 'ПОЛЗУНОВ',
+  poet: 'А. С. ПУШКИН',
+  lenin: 'ЛЕНИН',
+  labor: 'БАРНАУЛ',
+  victory: '1941 — 1945',
+  marshal: '1941 — 1945',
+  slab: '',
+  guitar: 'ВИКТОР ЦОЙ',
+  farmer: 'ЦЕЛИННИК',
+  sower: 'ПЕРЕСЕЛЕНЦАМ НА АЛТАЙ',
+}
+export const statues: Place[] = monuments.map(
+  ([title, kind, x, z, tile, height, deg, aliases, osm]) => {
+    const radius =
+      (
+        {
+          victory: 10,
+          labor: 10,
+          plane: 7,
+          tank: 5,
+          bmd: 4,
+          zero: 5,
+          pillar: 5,
+          sower: 6,
+          author: 4,
+          lenin: 4,
+          dance: 4,
+          flame: 4,
+          walls: 6,
+        } as Record<string, number>
+      )[kind] || Math.max(1.45, height * 0.55)
+    return {
+      title,
+      kind,
+      pos: [x, z],
+      height,
+      keys: [tile + '.' + (osm || kind), ...(kind === 'bmd' ? ['-128.423'] : [])],
+      angle: (deg * Math.PI) / 180,
+      span: Math.max(6, height * 2.35, radius * 2.45),
+      aliases,
+      sign: plaques[kind] || '',
+      color: 0x735945,
+      mall: false,
+      monument: { osm, radius },
+    }
+  },
+)
+places.push(...statues)
+export const placeGroup = (p: Place) => (p.monument ? 3 : p.mall ? 2 : 1)
+
+// The close-up must keep the entire monument above the bottom controls in portrait orientation.
+export function monumentView(p: Place, w: number, h: number) {
+  const width = w <= 760 ? w - 42 : w - 140
+  const px = Math.max(
+    0.4,
+    Math.min(
+      130,
+      width / Math.min(p.span, Math.max(4, (p.monument?.radius ?? 0) * 2.85, p.height * 1.1)),
+      ((h - (w <= 760 ? 190 : 165)) * 0.59) / p.height,
+    ),
+  )
+  const yaw =
+    p.kind === 'cart' || p.kind === 'victory'
+      ? -0.22
+      : p.kind === 'tank' || p.kind === 'bmd'
+        ? -0.61
+        : p.kind === 'plane'
+          ? 0.74
+          : 0.22
+  return { scale: px, angle: p.angle + yaw, pitch: 1.13, elevation: p.height * 0.5 }
+}

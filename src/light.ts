@@ -43,7 +43,7 @@ export function lighting() {
   ) {
     renderer.getDrawingBufferSize(uniforms.screenSize.value)
     const small = renderer.domElement.clientWidth < 760
-    const radius = Math.min(1536, Math.max(160, 2 ** Math.ceil(Math.log2(eye * 0.58))))
+    const radius = Math.min(1536, Math.max(20, 2 ** Math.ceil(Math.log2(eye * 0.58))))
     uniforms.shadeWeight.value = (1 - T.MathUtils.smoothstep(eye, 1600, 3700)) * (1 - dusk * 0.89)
     if (uniforms.shadeWeight.value > 0) {
       if (!shadow) {
@@ -80,7 +80,7 @@ export function lighting() {
         sun.updateProjectionMatrix()
         sun.updateMatrixWorld()
         uniforms.solarMatrix.value.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse)
-        uniforms.bias.value = (0.105 + unit * 0.65) / 4200
+        uniforms.bias.value = (Math.min(0.105, unit * 0.68) + unit * 0.65) / 4200
         scene.overrideMaterial = depth
         renderer.setRenderTarget(shadow)
         renderer.render(scene, sun)

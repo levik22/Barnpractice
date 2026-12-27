@@ -1,3 +1,4 @@
+import { statues, monumentView } from './places.ts'
 import { fixtures } from './furniture.ts'
 import { Traffic, type Street } from './traffic.ts'
 import { streets, streetSurface, asphalt } from './pavement.ts'
@@ -90,7 +91,30 @@ const wallFragment =
   vec3 c=albedo;
   float px=max(fwidth(coord.x),fwidth(coord.y));
   vec3 lit=vec3(0.);
-  if(side< -6.5){
+  if(side < -7.5){
+    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+    vec3 V=normalize(cameraPosition-world);
+    vec3 L=normalize(vec3(-.72,1.,.51));
+    float diff=max(0.,dot(n,L));
+    float spec=pow(max(0.,dot(n,normalize(L+V))),16.);
+    float metal=step(-8.5,side);
+    float patina=noise((world.xz+world.y*.53)*4.);
+    c*=.65+.46*diff+.10*n.y+.077*patina;
+    c+=mix(vec3(.053,.108,.122),vec3(.39,.331,.222),diff)*metal*(.18+.82*spec);
+    c+=.047*grainAt(world.xz*32.+world.y*16.);
+    if(side< -10.5){
+      c=albedo*(1.19+.23*sin(world.y*11.-clock*4.));
+      lit=c;
+    }else if(side< -9.5){
+      vec2 p=world.xz*vec2(1.62,2.4);
+      p.x+=.5*mod(floor(p.y),2.);
+      vec2 d=abs(fract(p)-.5);
+      float seam=smoothstep(.462,.499,max(d.x,d.y))*(1.-smoothstep(.05,.4,fwidth(p.y)));
+      c*=.985-.19*seam-.079*noise(floor(p));
+    }else{
+      lit=c*vec3(.82,.56,.32)*(.64+.46*diff);
+    }
+  }else if(side< -6.5){
     float u=dot(world.xz-vec2(2608.,3581.),vec2(.87252,.4886));
     float v=dot(world.xz-vec2(2608.,3581.),vec2(-.4886,.87252));
     float pool=exp(-pow(abs(mod(u+15.76,31.516)-15.76)*.11,2.));
@@ -162,7 +186,7 @@ const wallFragment =
   c*=mix(vec3(1.),vec3(.66,.735,.84),shade);
   c*=.93+.07*smoothstep(.2,4.7,world.y);
   c*=.985+.03*noise((world.xz+world.y*.7)*2.3);
-  if(side>2.5||side< -4.5){
+  if(side>2.5||(side< -4.5&&side> -7.5)){
     float accent=side>3.5?.22:.38;
     float uplight=1.-smoothstep(0.,.92,abs(sin((world.x+world.z*.71)*.49)));
     lit+=c*vec3(1.,.72,.38)*accent*(.48+.65*uplight)*(1.-smoothstep(8.,75.,world.y));
@@ -186,7 +210,8 @@ const groundFragment =
   vec4 sampleColor=texture2D(plan,vUv);
   if(sampleColor.a<.45)discard;
   vec3 c=sampleColor.rgb;
-  float grain=.5+grainAt(world.xz*1.5);
+  float detail=1.-smoothstep(42.,172.,eye);
+  float grain=.5+grainAt(world.xz*1.5)*(1.-detail);
   float close=1.-smoothstep(800.,3500.,eye);
   float green=smoothstep(.017,.08,c.g-c.r)*smoothstep(.01,.08,c.g-c.b);
   c+=close*(grain-.5)*.043;
@@ -216,7 +241,14 @@ const groundFragment =
    vec3 blurred=texture2D(plan,vUv+delta).rgb+texture2D(plan,vUv-delta).rgb+
        texture2D(plan,vUv+vec2(delta.x,-delta.y)).rgb+texture2D(plan,vUv+vec2(-delta.x,delta.y)).rgb;
    c+=close*(sampleColor.rgb-blurred*.25)*.66;
-   c+=close*grainAt(world.xz*6.)*.064;
+   c+=close*grainAt(world.xz*6.)*.064*(1.-detail);
+   if(detail>.001){
+    vec2 g=world.xz*18.;
+    float grass=noise(g)*.52+noise(g*vec2(2.4,.86))*.28+noise(g*.35)*.2;
+    vec2 paving=fract(world.xz*vec2(1.33,1.92));
+    float crack=1.-smoothstep(.0,.034,min(paving.x,paving.y));
+    c+=detail*mix(vec3((grass-.52)*.1-.075*crack),vec3(.195,.22,.11)*(grass-.45)+vec3(-.034,-.012,-.024),green);
+   }
    c*=mix(vec3(1.),vec3(.718,.765,.832),sunShadow());
    float road=(1.-smoothstep(.05,.12,abs(c.r-c.g)+abs(c.b-c.g)))*(1.-smoothstep(.32,.54,c.g));
    float pool=noise(world.xz*.056);
@@ -565,11 +597,34 @@ export function scenery() {
     const random = rng(seed),
       dummy = new T.Object3D(),
       color = new T.Color()
+    const nearby = statues.filter(
+      (p) =>
+        Math.abs(p.pos[0] - x - span / 2) < span / 2 + 20 &&
+        Math.abs(p.pos[1] - z - span / 2) < span / 2 + 20,
+    )
+    const sightLines = nearby.map((p) => {
+      const { pitch, angle } = monumentView(p, 390, 768)
+      return {
+        p,
+        vx: Math.sin(angle) * Math.sin(pitch),
+        vy: Math.cos(pitch),
+        vz: Math.cos(angle) * Math.sin(pitch),
+      }
+    })
+    // Keep procedural crowns out of the default views. Do this before instancing so they also
+    // disappear from the shadow pass and never pop in and out on a camera turn.
     trees = trees.filter(
-      ([u, v]) =>
+      ([u, v, size]) =>
         Math.hypot(u - 2414, v - 3636) > 35 &&
-        Math.hypot(u - 1631, v - 3138) > 7 &&
-        Math.hypot(u - 16, v - 851) > 12,
+        !sightLines.some(({ p, vx, vy, vz }) => {
+          const dx = u - p.pos[0],
+            dz = v - p.pos[1],
+            dy = size * 0.148 - p.height * 0.5
+          if (dx * dx + dz * dz > 35 * 35) return false
+          if (Math.hypot(dx, dz) < p.monument!.radius + 3.4) return true
+          const t = dx * vx + dy * vy + dz * vz
+          return t > 0 && Math.hypot(dx - t * vx, dy - t * vy, dz - t * vz) < size * 0.11 + 0.72
+        }),
     )
     const canopy = new T.InstancedMesh(crown, leaves, trees.length)
     canopy.layers.enable(2)
@@ -584,6 +639,13 @@ export function scenery() {
       color.set(pine ? 0x367855 : greens[Math.floor(random() * greens.length)]).convertLinearToSRGB()
       canopy.setColorAt(j, color)
     })
+    const clearOfStatues = ([u, v]: number[], margin: number) =>
+      !nearby.some((p) => Math.hypot(u - p.pos[0], v - p.pos[1]) < p.monument!.radius + margin)
+    street = {
+      ...street,
+      benches: street.benches.filter((b) => clearOfStatues(b, 1.2)),
+      parked: street.parked.filter((b) => clearOfStatues(b, 2.7)),
+    }
     const furniture = cityObjects.build(street)
     const lights: number[] = []
     for (const [u, v, a] of street.lights)
