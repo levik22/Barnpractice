@@ -1,0 +1,526 @@
+{
+  "nodes": [
+    {
+      "id": "heading",
+      "type": "text",
+      "x": 0,
+      "y": -210,
+      "width": 1830,
+      "height": 178,
+      "text": "# Барнаул    /    Городская практика\n[[Барнаул|Указатель проекта]]   ·   Выбери модуль, чтобы перейти к коду и тестам. Стрелки показывают основные зависимости и передачу данных.",
+      "color": "4"
+    },
+    {
+      "id": "group0",
+      "type": "group",
+      "x": 0,
+      "y": 0,
+      "width": 570,
+      "height": 1060,
+      "label": "Вход и оболочка",
+      "color": "4"
+    },
+    {
+      "id": "intro0",
+      "type": "text",
+      "x": 20,
+      "y": 26,
+      "width": 530,
+      "height": 171,
+      "text": "**Вход и оболочка**\n\nБраузер загружает React. Оболочка переключает карту, практику, документы и профиль.",
+      "color": "4"
+    },
+    {
+      "id": "index.html",
+      "type": "text",
+      "x": 20,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · index.html|index.html]]**\n\nТочка входа браузера",
+      "color": "4"
+    },
+    {
+      "id": "main.tsx",
+      "type": "text",
+      "x": 296,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · main.tsx|main.tsx]]**\n\nОболочка React, разделы, вход, импорт и выгрузка"
+    },
+    {
+      "id": "styles.css",
+      "type": "text",
+      "x": 20,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · styles.css|styles.css]]**\n\nОбщие стили, адаптивность, тёмная тема"
+    },
+    {
+      "id": "package.json",
+      "type": "text",
+      "x": 296,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · package.json|package.json]]**\n\nКоманды запуска, сборки и тестов"
+    },
+    {
+      "id": "tsconfig.json",
+      "type": "text",
+      "x": 20,
+      "y": 627,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tsconfig.json|tsconfig.json]]**\n\nНастройки проверки TypeScript для src."
+    },
+    {
+      "id": "group1",
+      "type": "group",
+      "x": 630,
+      "y": 0,
+      "width": 570,
+      "height": 1060,
+      "label": "Практика и профиль",
+      "color": "2"
+    },
+    {
+      "id": "intro1",
+      "type": "text",
+      "x": 650,
+      "y": 26,
+      "width": 530,
+      "height": 171,
+      "text": "**Практика и профиль**\n\nГость сохраняет прогресс в браузере. После входа сервер проверяет версию перед записью в SQLite. При конфликте проверь /api/save.",
+      "color": "2"
+    },
+    {
+      "id": "Practice.tsx",
+      "type": "text",
+      "x": 650,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · Practice.tsx|Practice.tsx]]**\n\nПрохождение обращения",
+      "color": "2"
+    },
+    {
+      "id": "model.ts",
+      "type": "text",
+      "x": 926,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · model.ts|model.ts]]**\n\nДанные пяти дел, этапы, структура сохранения, проверка, оценка и отчёт"
+    },
+    {
+      "id": "server.mjs",
+      "type": "text",
+      "x": 650,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · server.mjs|server.mjs]]**\n\nHTTP, SQLite, сессии, сохранение с контролем версии и опциональный чат"
+    },
+    {
+      "id": "api.test.mjs",
+      "type": "text",
+      "x": 926,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · api.test.mjs|api.test.mjs]]**\n\nТесты · api"
+    },
+    {
+      "id": "model.test.mjs",
+      "type": "text",
+      "x": 650,
+      "y": 627,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · model.test.mjs|model.test.mjs]]**\n\nТесты · model"
+    },
+    {
+      "id": "group2",
+      "type": "group",
+      "x": 1260,
+      "y": 0,
+      "width": 570,
+      "height": 1060,
+      "label": "Карта и камера",
+      "color": "5"
+    },
+    {
+      "id": "intro2",
+      "type": "text",
+      "x": 1280,
+      "y": 26,
+      "width": 530,
+      "height": 171,
+      "text": "**Карта и камера**\n\nВыбор места → команда камеры → загрузка участков → геометрия и материалы. При мерцании проверь перекрытия, тени и глубину.",
+      "color": "5"
+    },
+    {
+      "id": "Map.tsx",
+      "type": "text",
+      "x": 1280,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · Map.tsx|Map.tsx]]**\n\nПанели карты, результаты поиска, фильтры, список обращений и переходы по местам",
+      "color": "5"
+    },
+    {
+      "id": "city.ts",
+      "type": "text",
+      "x": 1556,
+      "y": 217,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · city.ts|city.ts]]**\n\nЦикл отрисовки, движение камеры, видимые участки и управление ресурсами"
+    },
+    {
+      "id": "scenery.ts",
+      "type": "text",
+      "x": 1280,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · scenery.ts|scenery.ts]]**\n\nГеометрия рядовой застройки, материалы, деревья и отрисовка машин"
+    },
+    {
+      "id": "light.ts",
+      "type": "text",
+      "x": 1556,
+      "y": 422,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · light.ts|light.ts]]**\n\nКарта теней, отражения и шейдер реки"
+    },
+    {
+      "id": "map.test.mjs",
+      "type": "text",
+      "x": 1280,
+      "y": 627,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · map.test.mjs|map.test.mjs]]**\n\nТесты · map"
+    },
+    {
+      "id": "group3",
+      "type": "group",
+      "x": 0,
+      "y": 1130,
+      "width": 570,
+      "height": 1060,
+      "label": "Здания и памятники",
+      "color": "3"
+    },
+    {
+      "id": "intro3",
+      "type": "text",
+      "x": 20,
+      "y": 1156,
+      "width": 530,
+      "height": 171,
+      "text": "**Здания и памятники**\n\nПоложение памятника меняется в таблице, форма в statuary, начальный ракурс в monumentView. Привязка зданий зависит от индексов исходного среза.",
+      "color": "3"
+    },
+    {
+      "id": "places.ts",
+      "type": "text",
+      "x": 20,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · places.ts|places.ts]]**\n\nКаталог, привязки и ракурсы",
+      "color": "3"
+    },
+    {
+      "id": "architecture.ts",
+      "type": "text",
+      "x": 296,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · architecture.ts|architecture.ts]]**\n\nМодели особых зданий, ТЦ, моста и вывесок"
+    },
+    {
+      "id": "monuments.ts",
+      "type": "text",
+      "x": 20,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · monuments.ts|monuments.ts]]**\n\nТаблица памятников"
+    },
+    {
+      "id": "statuary.ts",
+      "type": "text",
+      "x": 296,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · statuary.ts|statuary.ts]]**\n\nГеометрия статуй, техники и мемориалов"
+    },
+    {
+      "id": "architecture.test.mjs",
+      "type": "text",
+      "x": 20,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · architecture.test.mjs|architecture.test.mjs]]**\n\nТесты · architecture"
+    },
+    {
+      "id": "monuments.test.mjs",
+      "type": "text",
+      "x": 296,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · monuments.test.mjs|monuments.test.mjs]]**\n\nТесты · monuments"
+    },
+    {
+      "id": "group4",
+      "type": "group",
+      "x": 630,
+      "y": 1130,
+      "width": 570,
+      "height": 1060,
+      "label": "Улицы и река",
+      "color": "6"
+    },
+    {
+      "id": "intro4",
+      "type": "text",
+      "x": 650,
+      "y": 1156,
+      "width": 530,
+      "height": 171,
+      "text": "**Улицы и река**\n\nРазделяй симуляцию и отрисовку. Статические места рассчитывает streetlife, движение проверяет Traffic. Высота машин на мосту зависит от deck.",
+      "color": "6"
+    },
+    {
+      "id": "traffic.ts",
+      "type": "text",
+      "x": 650,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · traffic.ts|traffic.ts]]**\n\nНаправленные маршруты, фазы светофора и проверка зазоров между повёрнутыми…",
+      "color": "6"
+    },
+    {
+      "id": "furniture.ts",
+      "type": "text",
+      "x": 926,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · furniture.ts|furniture.ts]]**\n\nПовторяющиеся модели фонарей, лавок, светофоров, разметки и парковочных…"
+    },
+    {
+      "id": "pavement.ts",
+      "type": "text",
+      "x": 650,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · pavement.ts|pavement.ts]]**\n\nСборка поверхности дорог и шейдер асфальта из сегментов road."
+    },
+    {
+      "id": "crossing.ts",
+      "type": "text",
+      "x": 926,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · crossing.ts|crossing.ts]]**\n\nГеометрия настила Нового моста и высота движения машин"
+    },
+    {
+      "id": "ferry.ts",
+      "type": "text",
+      "x": 650,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · src · ferry.ts|ferry.ts]]**\n\nТраектория, модель теплохода и след на воде."
+    },
+    {
+      "id": "traffic.test.mjs",
+      "type": "text",
+      "x": 926,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · tests · traffic.test.mjs|traffic.test.mjs]]**\n\nТесты · traffic"
+    },
+    {
+      "id": "group5",
+      "type": "group",
+      "x": 1260,
+      "y": 1130,
+      "width": 570,
+      "height": 1060,
+      "label": "Подготовка карты",
+      "color": "1"
+    },
+    {
+      "id": "intro5",
+      "type": "text",
+      "x": 1280,
+      "y": 1156,
+      "width": 530,
+      "height": 171,
+      "text": "**Подготовка карты**\n\nПосле extent нужны исходные PBF. tiles — библиотека чтения. Затем prepare → ground → pavement → facades → streetlife. Для обычного запуска данные уже готовы.",
+      "color": "1"
+    },
+    {
+      "id": "extent.mjs",
+      "type": "text",
+      "x": 1280,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · extent.mjs|extent.mjs]]**\n\nГраница города → перечень тайлов и requests.txt.",
+      "color": "1"
+    },
+    {
+      "id": "tiles.mjs",
+      "type": "text",
+      "x": 1556,
+      "y": 1347,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · tiles.mjs|tiles.mjs]]**\n\nЧтение локальных PBF и перевод в координаты карты."
+    },
+    {
+      "id": "prepare.mjs",
+      "type": "text",
+      "x": 1280,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · prepare.mjs|prepare.mjs]]**\n\nВекторные слои → временный features.json и public/city/index.json."
+    },
+    {
+      "id": "ground.mjs",
+      "type": "text",
+      "x": 1556,
+      "y": 1552,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · ground.mjs|ground.mjs]]**\n\nРастровое основание, обзорная карта, деревья и исходные JSON участков"
+    },
+    {
+      "id": "pavement.mjs",
+      "type": "text",
+      "x": 1280,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · pavement.mjs|pavement.mjs]]**\n\nДобавляет дорожные сегменты road в JSON участков."
+    },
+    {
+      "id": "facades.mjs",
+      "type": "text",
+      "x": 1556,
+      "y": 1757,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · facades.mjs|facades.mjs]]**\n\nВычитает перекрытия полигонов зданий и записывает corrections в индекс города."
+    },
+    {
+      "id": "streetlife.mjs",
+      "type": "text",
+      "x": 1280,
+      "y": 1962,
+      "width": 254,
+      "height": 166,
+      "text": "**[[БН · scripts · streetlife.mjs|streetlife.mjs]]**\n\nГенерирует street из геоданных и scripts/fixtures.json"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge0",
+      "fromNode": "index.html",
+      "toNode": "main.tsx",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge1",
+      "fromNode": "Practice.tsx",
+      "toNode": "model.ts",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge2",
+      "fromNode": "Map.tsx",
+      "toNode": "city.ts",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge3",
+      "fromNode": "scenery.ts",
+      "toNode": "light.ts",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge4",
+      "fromNode": "monuments.ts",
+      "toNode": "statuary.ts",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge5",
+      "fromNode": "places.ts",
+      "toNode": "architecture.ts",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge6",
+      "fromNode": "prepare.mjs",
+      "toNode": "ground.mjs",
+      "fromSide": "right",
+      "toSide": "left",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "edge7",
+      "fromNode": "architecture.ts",
+      "toNode": "statuary.ts",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "toEnd": "arrow"
+    },
+    {
+      "id": "flow0",
+      "fromNode": "group0",
+      "toNode": "group1",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "flow3",
+      "fromNode": "group5",
+      "toNode": "group2",
+      "fromSide": "top",
+      "toSide": "bottom"
+    }
+  ]
+}
